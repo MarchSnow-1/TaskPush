@@ -2,7 +2,7 @@
   "name": "taskpush",
   "version": "1.0.0",
   "scripts": {
-    "version": "auto-changelog -p && git add CHANGELOG.md"
+    "version": "auto-changelog -p --commit-limit false --append-git-tag \"--merged HEAD\" && git add CHANGELOG.md"
   },
   "keywords": [],
   "author": "MarchSnow",
