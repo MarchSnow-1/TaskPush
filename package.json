@@ -2,6 +2,12 @@
   "name": "taskpush",
   "version": "1.0.0",
   "scripts": {
+    "fmt": "node -e \"const files = require('node:child_process').execFileSync('gofmt', ['-l', 'src'], { encoding: 'utf8' }); if (files) { process.stdout.write(files); process.exitCode = 1 }\"",
+    "vet": "go -C src vet ./...",
+    "test": "go -C src test -count=1 ./...",
+    "test:race": "go -C src test -race -count=1 ./...",
+    "vulncheck": "go -C src run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...",
+    "check": "npm run fmt && npm run vet && npm run test && npm run test:race && npm run vulncheck",
     "version": "auto-changelog -p --commit-limit false --append-git-tag \"--merged HEAD\" && git add CHANGELOG.md"
   },
   "keywords": [],
