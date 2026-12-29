@@ -1,6 +1,6 @@
 {
   "name": "taskpush",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "scripts": {
     "fmt": "node -e \"const files = require('node:child_process').execFileSync('gofmt', ['-l', 'src'], { encoding: 'utf8' }); if (files) { process.stdout.write(files); process.exitCode = 1 }\"",
     "vet": "go -C src vet ./...",
