@@ -3,6 +3,7 @@ package common
 import (
 	"net/netip"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
@@ -423,6 +424,22 @@ func MaskURLWithSecrets(raw string, secrets ...string) string {
 	// The sort runs on a copy, so neither the order nor the content of the caller's slice changes
 	sorted := make([]string, len(secrets))
 	copy(sorted, secrets)
+	// PathSecrets 返回解码后的凭据, 预览保留路径编码, 因此匹配后也要遮蔽原始路径段
+	//
+	// PathSecrets returns decoded credentials while the preview keeps escapes, so mask matching encoded segments too
+	if strings.Contains(masked, "%") {
+		if u, err := url.Parse(masked); err == nil {
+			for segment := range strings.SplitSeq(u.EscapedPath(), "/") {
+				if !strings.Contains(segment, "%") {
+					continue
+				}
+				decoded, err := url.PathUnescape(segment)
+				if err == nil && slices.Contains(secrets, decoded) {
+					sorted = append(sorted, segment)
+				}
+			}
+		}
+	}
 	sort.SliceStable(sorted, func(i, j int) bool {
 		return len(sorted[i]) > len(sorted[j])
 	})
@@ -453,8 +470,11 @@ func PathSecrets(raw string, count int) []string {
 		return nil
 	}
 	var segments []string
-	for _, segment := range strings.Split(strings.Trim(u.Path, "/"), "/") {
-		if segment != "" {
+	// 按原始斜杠分段后再解码, 保留凭据内部的 %2F
+	//
+	// Split before decoding so an escaped slash stays inside its credential
+	for part := range strings.SplitSeq(u.EscapedPath(), "/") {
+		if segment, err := url.PathUnescape(part); err == nil && segment != "" {
 			segments = append(segments, segment)
 		}
 	}

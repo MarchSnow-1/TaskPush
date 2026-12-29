@@ -19,6 +19,11 @@ import (
 //
 // TestMaskURLWithSecrets covers masking the declared credentials on top of the MaskURL result
 func TestMaskURLWithSecrets(t *testing.T) {
+	encoded := "https://example.com/services/%65xample-secret-token?mode=example"
+	if got := MaskURLWithSecrets(encoded, PathSecrets(encoded, 1)...); got != "https://example.com/services/***?mode=example" {
+		t.Fatalf("encoded path preview = %q", got)
+	}
+
 	raw := "https://example.com/services/T00000/example-secret-token"
 
 	got := MaskURLWithSecrets(raw, "example-secret-token")
@@ -73,6 +78,7 @@ func TestPathSecrets(t *testing.T) {
 	}{
 		{name: "two of three", raw: "https://example.com/a/b/c", count: 2, want: "c,b"},
 		{name: "one of three", raw: "https://example.com/a/b/c", count: 1, want: "c"},
+		{name: "escaped slash", raw: "https://example.com/a/b%2Fc", count: 1, want: "b/c"},
 		{name: "trailing slash", raw: "https://example.com/a/b/", count: 1, want: "b"},
 		{name: "short path", raw: "https://example.com/token", count: 2, want: "token"},
 		{name: "root path", raw: "https://example.com/", count: 1, want: ""},
