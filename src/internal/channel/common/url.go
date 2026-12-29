@@ -365,12 +365,11 @@ func MaskURL(raw string) string {
 	return b.String()
 }
 
-// maskQuery 逐个参数打码敏感值, 参数名与其余参数原样保留, 顺序也不变
-// 没有 "=" 的裸参数名不含值, 因此不需要打码
+// maskQuery 仅在匹配敏感参数名时解码, 保留输出中的原始编码与顺序
+// 敏感参数有等号时遮蔽值, 没有等号时遮蔽整个参数名
 //
-// maskQuery masks a sensitive value parameter by parameter, keeping the parameter names, every
-// other parameter and the original order
-// A bare name without "=" carries no value, so it needs no masking
+// maskQuery decodes names only for matching, preserving the original encoding and order in the output
+// For sensitive parameters it masks the value after "=" or the whole name if "=" is absent
 func maskQuery(rawQuery string) string {
 	if rawQuery == "" {
 		return ""
@@ -378,7 +377,8 @@ func maskQuery(rawQuery string) string {
 	pairs := strings.Split(rawQuery, "&")
 	for i, pair := range pairs {
 		key, _, hasValue := strings.Cut(pair, "=")
-		if !sensitiveQueryKeys[strings.ToLower(key)] {
+		decoded, err := url.QueryUnescape(key)
+		if err != nil || !sensitiveQueryKeys[strings.ToLower(decoded)] {
 			continue
 		}
 		if hasValue {

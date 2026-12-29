@@ -196,6 +196,11 @@ func TestMaskURL(t *testing.T) {
 			want: "https://example.com/cb?Token=***",
 		},
 		{
+			name: "encoded sensitive names preserve query spelling and order",
+			in:   "https://example.com/cb?To%4Ben=example&q=example%2Bvalue&%74oken=example&%74oken",
+			want: "https://example.com/cb?To%4Ben=***&q=example%2Bvalue&%74oken=***&***",
+		},
+		{
 			name: "bare sensitive name without value",
 			in:   "https://example.com/cb?token",
 			want: "https://example.com/cb?***",
