@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/MarchSnow-1/TaskPush/internal/apperr"
 )
@@ -218,14 +219,11 @@ func Check2xx(resp *http.Response) error {
 // summarizeBody compresses a response body into a one-line summary: surrounding whitespace is
 // trimmed, the text is cut to 200 runes, and the result is redacted as a whole
 func summarizeBody(body []byte) string {
-	s := strings.TrimSpace(string(body))
-	if s == "" {
-		return ""
-	}
-	if r := []rune(s); len(r) > bodySummaryLimit {
-		s = string(r[:bodySummaryLimit]) + "…"
-	}
-	return SanitizeString(s)
+	body = bytes.TrimSpace(body)
+	// 额外保留一个字节, 以便前 200 个 rune 均占四字节时仍能识别超限
+	// Keep an extra byte to detect overflow even when the first 200 runes each use four bytes
+	const prefixLimit = bodySummaryLimit*utf8.UTFMax + 1
+	return sanitizeDetail(string(body[:min(len(body), prefixLimit)]))
 }
 
 // ReadBody 读取响应体, 上限 1MB (实际用 LimitReader 读 1MB+1 以判断是否越界)
@@ -406,8 +404,13 @@ func sanitizeDetail(s string) string {
 	if s == "" {
 		return ""
 	}
-	if r := []rune(s); len(r) > bodySummaryLimit {
-		s = string(r[:bodySummaryLimit]) + "…"
+	if prefix, truncated := TruncateRunes(s, bodySummaryLimit); truncated {
+		// 沿用原摘要对无效字节的逐字节替换, 仅转换截断后的前缀
+		// Preserve per-byte replacement of malformed input by converting only the truncated prefix
+		if !utf8.ValidString(prefix) {
+			prefix = string([]rune(prefix))
+		}
+		s = prefix + "…"
 	}
 	return SanitizeString(s)
 }
