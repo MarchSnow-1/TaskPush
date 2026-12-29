@@ -26,6 +26,34 @@ func settingsDuration(d time.Duration) settings.Duration {
 // cancellation during the wait
 // ---------------------------------------------------------------------------
 
+// TestRetry_CanceledAfterPrepare 验证准备完成后已取消的任务不会开始发送
+//
+// TestRetry_CanceledAfterPrepare checks cancellation between preparation and the first send
+func TestRetry_CanceledAfterPrepare(t *testing.T) {
+	resetFake()
+	prepared := &fakePrepared{channel: &fakeChannel{id: "example"}}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	attempts, err := sendWithRetry(ctx, prepared, nil, 1, 0)
+	if attempts != 0 || !errors.Is(err, context.Canceled) {
+		t.Fatalf("sendWithRetry = (%d, %v), want (0, context.Canceled)", attempts, err)
+	}
+}
+
+// BenchmarkWaitRetryZero 衡量零延迟重试时检查取消状态的开销
+//
+// BenchmarkWaitRetryZero measures the cancellation check for a retry with no delay
+func BenchmarkWaitRetryZero(b *testing.B) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	b.ReportAllocs()
+	for b.Loop() {
+		if err := waitRetry(ctx, 0); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
 // TestRetry_NoRetries 覆盖 retries=0 时只尝试一次
 //
 // TestRetry_NoRetries covers exactly one attempt when retries is 0

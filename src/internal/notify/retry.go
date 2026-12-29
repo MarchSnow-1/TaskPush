@@ -29,6 +29,12 @@ import (
 func sendWithRetry(ctx context.Context, prepared channel.Prepared, client *http.Client, retries int, delay time.Duration) (int, error) {
 	attempts := 0
 	for {
+		// 准备期间或定时器到期时可能发生取消，调用 Send 前再检查一次
+		//
+		// Check again before Send in case cancellation occurred during preparation or as the timer fired
+		if err := ctx.Err(); err != nil {
+			return attempts, err
+		}
 		attempts++
 		err := prepared.Send(ctx, client)
 		if err == nil {
@@ -48,13 +54,12 @@ func sendWithRetry(ctx context.Context, prepared channel.Prepared, client *http.
 }
 
 // waitRetry 在重试前等待 delay, 并响应 context 取消
-// delay 为 0 时仍然走一次 select, 这样已经取消的 context 不会因为零延迟而被忽略
+// 无需等待时直接返回取消状态，省去定时器分配
 //
 // waitRetry waits delay before a retry and honours a context cancellation
-// A zero delay still goes through the select once, so an already cancelled context is not ignored
-// just because there is nothing to wait for
+// When no wait is needed, return the context error directly to avoid allocating a timer
 func waitRetry(ctx context.Context, delay time.Duration) error {
-	if err := ctx.Err(); err != nil {
+	if err := ctx.Err(); err != nil || delay <= 0 {
 		return err
 	}
 	timer := time.NewTimer(delay)
